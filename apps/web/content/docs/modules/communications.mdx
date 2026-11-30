@@ -41,7 +41,7 @@ In **v0.17**, legacy **email**, **sms**, and **push-notifications** modules cons
 
 <ModuleCapabilities
   items={[
-    "Email (SMTP, SendGrid, Mailgun, SES, Mandrill, MailerSend)",
+    "Email (SMTP, SendGrid, Mailgun, SES, Mandrill, MailerSend, Mailkube)",
     "Push (Firebase, OneSignal, Amazon SNS)",
     "SMS (Twilio, AWS SNS, MessageBird)",
     "Handlebars email templates (EmailTemplate CRUD)",
@@ -109,7 +109,8 @@ Patch via MCP `patch_config_communications` (`?modules=communications` or aliase
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `email.active` | `false` | Enable email channel |
-| `email.transport` | `smtp` | Provider: `smtp`, `sendgrid`, `mailgun`, `amazonSes`, `mandrill`, `mailersend` |
+| `email.transport` | `smtp` | Provider: `smtp`, `sendgrid`, `mailgun`, `amazonSes`, `mandrill`, `mailersend`, `mailkube` |
+| `email.transportSettings.mailkube.apiKey` | `''` | Mailkube API key. Mailkube refuses a message whose body links to more than 20 different domains or to a blocklisted one |
 | `email.sendingDomain` | `conduit.com` | Appended to bare sender names |
 | `email.storeEmails.enabled` | — | Persist sent email records for resend/history |
 | `pushNotifications.active` | `false` | Enable push channel |
