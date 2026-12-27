@@ -25,6 +25,18 @@ const nextConfig: NextConfig = {
     return [
       { source: "/blog", destination: CHANGELOG, permanent: true },
       { source: "/blog/:slug", destination: CHANGELOG, permanent: true },
+      // the archive has no page for a version itself
+      { source: "/docs/v0.16", destination: `${ARCHIVE}/v0.16/intro/`, permanent: true },
+      {
+        source: "/docs/v0.15",
+        destination: `${ARCHIVE}/v0.15/get-started/`,
+        permanent: true,
+      },
+      {
+        source: "/docs/v0.14",
+        destination: `${ARCHIVE}/v0.14/get-started/`,
+        permanent: true,
+      },
       {
         source: "/docs/v0.16/:path*",
         destination: `${ARCHIVE}/v0.16/:path*`,
