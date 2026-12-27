@@ -57,7 +57,7 @@ Provisioning uses the **Admin API** or **MCP** at `/mcp` — never from app code
 
 ## Resources
 
-- [Migration v0.16 → v0.17](https://getconduit.dev/docs/resources/migration-v0.16-to-v0.17): What changed and how to upgrade your deployment and integrations.
+- [Migration v0.16 → v0.17](https://getconduit.dev/docs/resources/migration-v0.16-to-v0.17): Everything that breaks between 0.16.35 and 0.17: what to do before, during and after the upgrade, and what app developers must change.
 - [Legacy Documentation](https://getconduit.dev/docs/resources/legacy-docs): Archived Docusaurus docs for Conduit v0.14, v0.15, and v0.16.
 - [Changelog](https://getconduit.dev/docs/resources/changelog): Release notes for Conduit Platform — v0.17 alpha and recent patches.
 - [FAQ](https://getconduit.dev/docs/resources/faq): Frequently asked questions about Conduit Platform.
