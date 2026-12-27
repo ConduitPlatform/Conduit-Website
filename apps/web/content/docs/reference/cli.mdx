@@ -22,6 +22,27 @@ Or without global install:
 npx @conduitplatform/cli deploy setup
 ```
 
+| Command | Purpose |
+|---------|---------|
+| `conduit deploy setup` | Set up a deployment. `--config` lets you choose the modules and the database, `--target` the version |
+| `conduit deploy start`, `conduit deploy stop` | Start and stop it |
+| `conduit deploy update` | Update it to the latest version, or to `--target` |
+| `conduit deploy rm` | Remove it. `--wipe-data` also deletes the data |
+
+Prereleases need `--target`, for example `--target v0.17.0-alpha.15`.
+
+The CLI generates the secrets of 0.17 and keeps them in `secrets.json` in the `deploy` folder of its configuration directory (`~/.config/@conduitplatform/cli` on Linux). `CORE_MASTER_KEY` in it is the master key of the Admin API. `docker logs conduit | grep Password:` shows the first password of the user `admin`.
+
+## Updating a deployment of 0.16
+
+<AgentHint>
+  Update the CLI before you run `conduit deploy update`. Version 0.0.15 and older remove a deployment of 0.16 and then fail.
+</AgentHint>
+
+- **To stay on 0.16,** name the version: `conduit deploy update --target v0.16.36`.
+- **To move to 0.17,** follow the [migration guide](/docs/resources/migration-v0.16-to-v0.17). The CLI does not do this step, because the new database images cannot open the old data.
+- **If an old CLI has removed your deployment,** update the CLI and run `conduit deploy setup --target <your 0.16 version>`. MongoDB still has its data. For PostgreSQL, add `--config` and restore your dump.
+
 See [Install](/docs/getting-started/install) for Docker alternatives.
 
 Repository: [ConduitPlatform/CLI](https://github.com/ConduitPlatform/CLI).

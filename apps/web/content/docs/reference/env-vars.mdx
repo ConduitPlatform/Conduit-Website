@@ -11,9 +11,11 @@ agent_summary: "CONDUIT_SERVER and SERVICE_URL required per module; READY_* on c
 | `CONDUIT_SERVER` | Yes | Core gRPC address (`host:port`) |
 | `SERVICE_URL` | Yes | This module's reachable address |
 | `GRPC_PORT` | No | gRPC bind port (default `5000`) |
-| `GRPC_KEY` | Production | Shared inter-module secret |
+| `GRPC_KEY` | Yes | Shared secret of core and all modules. In production (`NODE_ENV=production`, as in the images) they do not start without it |
 
 ## Core / ports
+
+`MASTER_KEY` is required on core: the master key of the Admin API. It has no default, and the old one of 0.16 is refused.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
@@ -47,6 +49,7 @@ READY_CHECK_REDIS=true
 
 | Variable | Purpose |
 |----------|---------|
-| `DB_CONN_URI` | MongoDB or PostgreSQL connection string |
+| `DB_TYPE` | `mongodb` or `postgres` |
+| `DB_CONN_URI` | Connection string |
 
 See [Kubernetes and Helm](/docs/deployment/kubernetes-helm) for probe and `READY_REQUIRED_MODULES` defaults in the official chart, and deployment guides for compose-specific overrides.

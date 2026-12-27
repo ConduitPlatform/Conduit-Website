@@ -86,7 +86,10 @@ Patch via MCP `patch_config_router` (`?modules=router`):
 | `cors.origin` | `*` | Allowed origin(s), comma-separated |
 | `security.clientValidation` | `false` | Require registered client credentials on auth routes |
 | `captcha.enabled` | `false` | Captcha on applicable routes |
-| `rateLimit.maxRequests` | `50` | Max requests per interval per user |
+| `sockets.disconnectOnTokenExpiry` | `true` | Disconnect a socket when its access token expires |
+| `sockets.rateLimit.enabled` | `true` | Limit the events of each socket: `burst` (100), then `eventsPerSecond` (30). More are dropped |
+| `sockets.maxHttpBufferSize` | `1000000` | Largest message of a socket, in bytes |
+| `rateLimit.maxRequests` | `50` | Max requests per interval per client address. Logins and uploads have [their own limits](/docs/resources/migration-v0.16-to-v0.17#request-limits) |
 | `rateLimit.resetInterval` | `1` | Reset interval in seconds |
 
 Environment variables:
@@ -95,6 +98,7 @@ Environment variables:
 |----------|---------|---------|
 | `CLIENT_HTTP_PORT` | `3000` | REST/GraphQL port |
 | `CLIENT_SOCKET_PORT` | `3001` | WebSocket port |
+| `TRUSTED_PROXY_CIDRS` | — | Addresses of proxies on public networks, separated by commas. Without it, all clients behind such a proxy share one rate limit. Private addresses and Cloudflare are known |
 
 See [Environment variables](/docs/reference/env-vars) and [Architecture](/docs/learn/architecture).
 
@@ -122,7 +126,7 @@ Operator routes registered by the router module on `ADMIN_BASE_URL`:
 | GET | `/routes` | List all registered client routes by module |
 | GET | `/router/middlewares` | List available middleware handlers |
 | GET | `/router/route-middlewares` | Query `path` + `action` → middleware chain |
-| PATCH | `/router/patch-middleware` | Patch middleware on a client route |
+| PATCH | `/router/patch-middleware` | Patch middleware on a client route. If a middleware that you added is gone, the route answers 500 until it is back or you remove it |
 | POST | `/security/client` | Create security client (platform + secret) |
 | GET | `/security/client` | List security clients |
 | PATCH | `/security/client/:id` | Update security client |

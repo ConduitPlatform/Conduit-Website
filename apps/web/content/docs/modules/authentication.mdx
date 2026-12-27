@@ -99,10 +99,15 @@ Patch module config via MCP `patch_config_authentication`:
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `accessTokens.expiryPeriod` | 3600000 (1h) | Access JWT lifetime (ms) |
+| `accessTokens.mode` | `session` | `session` checks each access token in the database. `jwt` checks only its signature, and needs an `expiryPeriod` of 1 to 5 minutes |
+| `accessTokens.expiryPeriod` | 3600000 (1h) | Access token lifetime (ms) |
+| `accessTokens.jwtSecret` | generated | Secret that signs the tokens. Installations that come from 0.16 keep their old value |
 | `accessTokens.setCookie` | false | Return tokens as httpOnly cookies |
 | `refreshTokens.enabled` | true | Enable `/authentication/renew` |
 | `refreshTokens.expiryPeriod` | 604800000 (7d) | Refresh token lifetime |
+| `refreshTokens.extendable` | true | Allow `POST /authentication/renew/extend` |
+| `refreshTokens.maxLifetime` | 2592000000 (30d) | A session can never be extended beyond this |
+| `userData.protectedFields` | `role`, `roles`, `plan`, `permissions`, `isAdmin` | Fields of a user that clients cannot set |
 | `local.enabled` | true | Email/password strategy |
 | `local.verification.required` | false | Block login until email verified |
 | `local.verification.method` | `link` | `link` or `code` verification |
@@ -114,6 +119,7 @@ Patch module config via MCP `patch_config_authentication`:
 | `twoFa.methods.authenticator` | true | TOTP authenticator 2FA |
 | `twoFa.backUpCodes.enabled` | true | Expose backup-code generate/recover routes |
 | `magic_link.enabled` | false | Passwordless email login |
+| `magic_link.expiry_period` | 180000 (3 min) | How long a magic link is valid (ms) |
 | `anonymousUsers.enabled` | false | Anonymous user registration |
 | `emailRestrictions.enabled` | false | Master switch |
 | `emailRestrictions.blockDisposableEmails` | true | Bundled disposable-domain list (when enabled) |
@@ -135,7 +141,8 @@ Local and OAuth routes require **router client id/secret** in request context (C
 |-----------|------|
 | Register | `POST /authentication/local/new` |
 | Login | `POST /authentication/local` |
-| Renew | `POST /authentication/renew` |
+| New access token | `POST /authentication/renew` with the refresh token. The refresh token stays the same. 401 `REFRESH_TOKEN_INVALID` means: log in again |
+| Extend the session | `POST /authentication/renew/extend` |
 | Logout | `POST /authentication/logout` |
 | Current user | `GET /authentication/user` |
 | Update user | `PATCH /authentication/user` |
@@ -143,6 +150,7 @@ Local and OAuth routes require **router client id/secret** in request context (C
 | Change password | `POST /authentication/local/change-password` (sudo) |
 | Forgot / reset password | `POST /authentication/forgot-password`, `POST /authentication/reset-password` |
 | Magic link | `POST /authentication/magic-link` |
+| Biometric login | `POST /authentication/biometrics/challenge`, then `POST /authentication/biometrics` with the signed challenge (when `biometricAuthentication.enabled`) |
 | OAuth init | `GET /authentication/init/{provider}` |
 | 2FA verify | `POST /authentication/twoFa/verify` |
 | 2FA enable / disable | `PUT /authentication/twoFa/enable`, `PUT /authentication/twoFa/disable` (sudo) |
@@ -161,7 +169,7 @@ Enable with `?modules=authentication` in your MCP server URL.
 | `post_authentication_teams` | Create team |
 | `patch_config_authentication` | Token, OAuth, team, 2FA, and email restriction settings |
 
-For operator automation, prefer `cdt_` API tokens over legacy service-account config. See [MCP setup](/docs/getting-started/mcp-setup).
+For operator automation, use `cdt_` API tokens. The service accounts of 0.16 are gone. See [MCP setup](/docs/getting-started/mcp-setup).
 
 <NextSteps steps={[
   { title: "Your first app", href: "/docs/getting-started/first-app" },

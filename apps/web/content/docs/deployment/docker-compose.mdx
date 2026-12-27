@@ -1,27 +1,53 @@
 ---
 title: Docker Compose
 description: Run Conduit microservices or standalone with Docker Compose.
-agent_summary: "From Conduit/docker: docker compose --profile mongodb up; standalone omits embeddings; embeddings is an opt-in --profile embeddings with a published tag."
+agent_summary: "From Conduit/docker: ./setup-env.sh, then docker compose up -d; COMPOSE_PROFILES in .env selects mongodb or postgres; standalone omits embeddings; embeddings is an opt-in --profile embeddings with a published tag."
 ---
 
 ## Microservices mode
 
 From `Conduit/docker/`:
 
-1. Copy `.env`, set `GRPC_KEY` and `DB_CONN_URI`
-2. Choose profile: `--profile mongodb` or `--profile postgres`
-3. Run: `docker compose --profile mongodb up -d`
+```bash
+git clone https://github.com/ConduitPlatform/Conduit.git
+cd Conduit/docker
+./setup-env.sh             # MongoDB; for PostgreSQL: ./setup-env.sh --postgres
+docker compose up -d
+docker logs conduit | grep Password:
+```
+
+`setup-env.sh` creates `.env` from `.env.example` and generates the secrets, which have no defaults: `CORE_MASTER_KEY`, `GRPC_KEY`, `DB_PASS` and `REDIS_PASSWORD`. It keeps values that are already there. Never commit `.env`.
+
+The last command shows the first password of the user `admin`. You must change it at the first login.
+
+| Setting in `.env` | Meaning |
+|-------------------|---------|
+| `IMAGE_TAG`, `UI_IMAGE_TAG` | Versions of Conduit and of the admin panel, without a leading `v`. For a prerelease of Conduit, use a 0.17 prerelease of the panel too |
+| `COMPOSE_PROFILES` | The database, `mongodb` or `postgres`, and optional modules |
+| `COMPOSE_PROJECT_NAME` | Name of the project, and prefix of its volumes |
+| `CORE_MASTER_KEY` | Master key of the Admin API |
+
+| Port | Service |
+|------|---------|
+| 3000, 3001 | Client API and client sockets |
+| 3030, 3031 | Admin API and admin sockets |
+| 3100 | Files of the local storage provider |
+| 8080 | Admin panel |
+
+All ports can be changed in `.env`. Redis, the database, Prometheus and Loki (3101) listen on `127.0.0.1` only. If clients do not reach storage at `http://localhost:3100`, set `local.httpBaseUrl` in the [storage](/docs/modules/storage) settings.
 
 Images: `docker.io/conduitplatform/{module}:${IMAGE_TAG}`.
 
+## Upgrading from 0.16
+
+The new database images cannot open the volumes of 0.16. Move the data with a dump, as the [migration guide](/docs/resources/migration-v0.16-to-v0.17#docker-compose) describes.
+
 ## Embeddings (opt-in)
 
-Embeddings is a **separate** module image. Enable the compose profile **in addition to** `mongodb` or `postgres`:
+Embeddings is a **separate** module image. `--profile` replaces `COMPOSE_PROFILES`, so name the database too:
 
 ```bash
-# Production images refuse an empty GRPC_KEY.
-export GRPC_KEY='replace-with-a-non-empty-key'
-docker compose --profile mongodb --profile embeddings up
+docker compose --profile mongodb --profile embeddings up -d
 ```
 
 - Image: `docker.io/conduitplatform/embeddings:${IMAGE_TAG}`. Pin `IMAGE_TAG` to a published embeddings tag; do not pull `embeddings:latest` until that tag exists.
@@ -33,6 +59,7 @@ The profile starts the process with module convict `enabled` still **false**. Ch
 ## Standalone mode
 
 ```bash
+./setup-env.sh
 docker compose -f docker-compose.standalone.yml up -d
 ```
 
@@ -40,7 +67,7 @@ Bundles core + default modules in `conduit-standalone` via PM2. Requires Redis +
 
 ## Admin UI
 
-`conduit-ui` container on port **8080**, configured with `CONDUIT_URL` pointing at Admin API.
+The `conduit-ui` container listens on port **8080**. The panel of 0.17 is configured with `API_BASE_URL` and `ADMIN_SOCKET_URL`. Its login works only on `localhost` or over HTTPS: from another machine, use an SSH tunnel or a TLS proxy.
 
 ## CLI alternative
 

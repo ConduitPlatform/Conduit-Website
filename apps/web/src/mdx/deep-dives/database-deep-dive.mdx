@@ -28,7 +28,7 @@ When `conduitOptions.cms` flags are set, the Client API exposes:
 
 | Intent | HTTP | Path |
 |--------|------|------|
-| List (unfiltered) | GET | `/database/{Schema}?skip&limit&sort&populate&scope` |
+| List | GET | `/database/{Schema}?skip&limit&sort&populate&scope` |
 | Get by id | GET | `/database/{Schema}/{id}` |
 | Create | POST | `/database/{Schema}?scope` |
 | Update | PATCH | `/database/{Schema}/{id}` |
@@ -36,7 +36,7 @@ When `conduitOptions.cms` flags are set, the Client API exposes:
 
 List queries accept `skip`, `limit`, `sort`, and `populate` (GraphQL-style relation joins on REST). On authorization-enabled schemas, pass `scope` (e.g. `Team:abc`) on **creates** so ownership tuples attach to the right resource.
 
-`GET /database/{Schema}` always queries with an empty filter `{}`. Use it only when a full collection scan (with pagination) is intentional.
+`GET /database/{Schema}` returns every document, page by page, unless the schema opts in to [list filters](/docs/modules/database#list-filters). Without them it ignores unknown parameters, so a filter would silently return everything.
 
 ### Custom endpoints
 

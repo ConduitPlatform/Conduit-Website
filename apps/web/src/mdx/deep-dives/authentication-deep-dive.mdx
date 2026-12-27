@@ -8,7 +8,7 @@ Access tokens are JWTs (default **1h** via `accessTokens.expiryPeriod`). The pay
 | `authorized` | `true` when login is complete (including 2FA if enabled) |
 | `sudo` | `true` on tokens issued from a **fresh** login — required for sensitive routes |
 
-When `refreshTokens.enabled` is true, `POST /authentication/renew` rotates the refresh token and issues a new pair. Renewed tokens set `sudo: false` — the user must re-authenticate for destructive operations. Blocked users (`active: false`) cannot renew or log in.
+When `refreshTokens.enabled` is true, `POST /authentication/renew` issues a new access token. The refresh token stays the same and keeps its expiry; `POST /authentication/renew/extend` moves the expiry, up to `refreshTokens.maxLifetime`. A refresh token that cannot be used answers 401 (`REFRESH_TOKEN_INVALID`). Renewed tokens set `sudo: false` — the user must re-authenticate for destructive operations. Blocked users (`active: false`) cannot renew or log in.
 
 `clients.multipleUserSessions` and `clients.multipleClientLogins` control whether new logins invalidate existing tokens per client or globally.
 

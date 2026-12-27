@@ -131,6 +131,8 @@ Push and in-app notification routes (authenticated). Served at the router root (
 | GET | `/notifications` | In-app inbox (`read`, `skip`, `limit`, `platform`) |
 | PATCH | `/notifications` | Mark read `{ id }` or `{ before }` |
 
+Apps that were built for 0.16 can go on using `/pushNotifications/token` and `/pushNotifications/notifications`.
+
 **Sending** email, SMS, or push is Admin API or grpc-sdk only — not from browser-exposed app code.
 
 ## Admin API
@@ -176,9 +178,16 @@ All routes require Admin API authentication. Default Admin port: `3030`. Paths u
 | POST | `/send/multiple` | Multi-channel broadcast — `channels`, `strategy`, `recipient`, `subject?`, `body?`, `variables?` |
 | POST | `/send/fallback` | Fallback chain — `fallbackChain[{ channel, timeout }]`, `recipient`, `subject?`, `body?`, `variables?` |
 
-### CommunicationTemplate (GitOps)
+### `/communications`
 
-Multi-channel **CommunicationTemplate** documents have no dedicated Admin REST CRUD yet. Manage via [state export/import](/docs/guides/gitops-state-export) (`communicationTemplates`), direct database provisioning, or gRPC `RegisterCommunicationTemplate` from server-side workers (placeholder until unified template CRUD is complete).
+| Method | Path | Purpose |
+|--------|------|---------|
+| POST | `/communications/send` | Send a message on one channel |
+| GET, POST | `/communications/templates` | List and create multi-channel templates |
+| GET, PATCH, DELETE | `/communications/templates/:id` | One template |
+| POST | `/communications/templates/migrate-from-email` | Create multi-channel templates from email templates |
+
+Templates are also part of the [state export](/docs/guides/gitops-state-export) (`communicationTemplates`).
 
 ## grpc-sdk
 

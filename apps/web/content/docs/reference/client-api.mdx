@@ -29,7 +29,8 @@ Obtain tokens via login or register flows:
 |--------|------|-------|
 | POST | `/authentication/local/new` | Register — returns user, not tokens |
 | POST | `/authentication/local` | Login — returns accessToken, refreshToken |
-| POST | `/authentication/renew` | Rotate refresh token |
+| POST | `/authentication/renew` | New access token for a refresh token. 401 `REFRESH_TOKEN_INVALID`: log in again |
+| POST | `/authentication/renew/extend` | Move the expiry of the refresh token |
 | POST | `/authentication/logout` | Invalidate session |
 | GET | `/authentication/user` | Current user profile |
 
@@ -39,14 +40,14 @@ Store tokens **server-side** (Redis vault + iron-session cookie). See [Next.js g
 
 | Intent | Method | Path |
 |--------|--------|------|
-| List (unfiltered) | GET | `/database/{Schema}?skip&limit&sort&populate&scope` |
+| List | GET | `/database/{Schema}?skip&limit&sort&populate&scope` |
 | Get by id | GET | `/database/{Schema}/{id}` |
 | Create | POST | `/database/{Schema}?scope=Team:id` |
 | Update | PATCH | `/database/{Schema}/{id}` |
 | Delete | DELETE | `/database/{Schema}/{id}` |
 | Custom endpoint | GET/POST/… | `/database/function/{name}` |
 
-`GET /database/{Schema}` has **no filter parameter**. Use provisioned custom endpoints for filtered queries.
+`GET /database/{Schema}` has **no filters by default**. Schemas can opt in to [list filters](/docs/modules/database#list-filters) such as `?status=published&views_gte=100`; it then refuses unknown parameters with a 400. Use provisioned custom endpoints for everything else.
 
 GraphQL: `POST /graphql` when modules register types.
 
@@ -107,7 +108,7 @@ See [Embeddings](/docs/modules/embeddings). Database raw-vector search is Admin 
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| POST | `/token` | Register push device token |
+| POST | `/token` | Register push device token (`/pushNotifications/token` of 0.16 works too) |
 | DELETE | `/token` | Clear push tokens |
 | GET | `/notifications` | In-app notification inbox |
 | PATCH | `/notifications` | Mark notifications read |
@@ -130,7 +131,7 @@ Team routes under `/authentication/teams` (list, create, invite, join) require u
 
 1. **Never** call Admin API from user-facing code paths
 2. **Never** store tokens in browser storage
-3. **Never** fetch whole collections and filter client-side — use custom endpoints
+3. **Never** fetch whole collections and filter client-side — use list filters or custom endpoints
 4. **Never** expose presigned storage URLs to clients
 5. Provision schemas and endpoints at dev/deploy time via MCP
 
