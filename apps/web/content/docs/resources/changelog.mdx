@@ -13,6 +13,9 @@ All breaking changes between 0.16.35 and 0.17 are in the [migration guide](/docs
 Contains security fixes: update as soon as you can.
 
 - **authentication:** OAuth and OpenID Connect server, and login with another Conduit
+- **authentication:** an empty invitation token no longer counts as an invitation, and new MetaMask wallets cannot register while one is required
+- **authentication:** Sign in with Apple works again
+- **communications:** an email that was sent but could not be stored counts as sent, so its code stays valid
 - **authorization:** inherited access is complete in any order of creation, and goes when a relation or definition goes. Rebuild the index once after the upgrade
 - **database:** filters for list routes, a limit for the size of one answer, and many fixes for PostgreSQL, MySQL and MariaDB
 - **database:** deleting a missing document on the Client API answers 404
