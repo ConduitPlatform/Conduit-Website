@@ -92,7 +92,7 @@ Apps call the **Client API** to check the signed-in user's access. Operators def
 ## Configure
 
 1. Enable authorization module in deployment (`patch_config_authorization` or Helm values)
-2. Set `conduitOptions.authorization.enabled: true` on schemas via MCP `patch_database_schemas_id`
+2. Set `conduitOptions.authorization.enabled: true` on schemas via MCP `patch_database_schemas_id`. **This deletes all existing documents of the schema**, so back them up first
 3. Define custom resources with `POST /authorization/resources` or MCP `post_authorization_resources`
 4. Grant tuples with `POST /authorization/relations` (single) or `POST /authorization/relations/many` (bulk)
 

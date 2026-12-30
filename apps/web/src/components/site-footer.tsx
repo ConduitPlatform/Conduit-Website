@@ -77,7 +77,7 @@ export function SiteFooter() {
           </div>
         </div>
         <div className="border-t border-border px-4 py-4 text-center text-xs text-muted-foreground sm:px-6">
-          © {new Date().getFullYear()} Quintessential SFT. Open source under Apache 2.0.
+          © {new Date().getFullYear()} Quintessential SFT. Open source under the MIT licence.
         </div>
       </div>
     </footer>

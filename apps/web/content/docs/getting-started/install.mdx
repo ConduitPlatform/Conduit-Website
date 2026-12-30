@@ -15,7 +15,7 @@ agent_summary: "Bootstrap with npx @conduitplatform/cli deploy setup or docker c
 npx @conduitplatform/cli deploy setup
 ```
 
-The CLI downloads images, writes config, and starts the stack. Follow the prompts for database profile (MongoDB or PostgreSQL).
+The CLI downloads images, generates the secrets, and starts the stack. The latest stable release is installed. For a prerelease, add `--target v0.17.0-alpha.15`. Add `--config` to choose the modules and the database (MongoDB or PostgreSQL).
 
 Alternative bootstrap:
 
@@ -31,9 +31,11 @@ From the [Conduit repository](https://github.com/ConduitPlatform/Conduit) `docke
 ```bash
 git clone https://github.com/ConduitPlatform/Conduit.git
 cd Conduit/docker
-cp .env.example .env   # if present; set GRPC_KEY, DB_CONN_URI
-docker compose --profile mongodb up -d
+./setup-env.sh         # generates .env; for PostgreSQL: ./setup-env.sh --postgres
+docker compose up -d
 ```
+
+The secrets are in `docker/.env`. Keep it private.
 
 Images: `docker.io/conduitplatform/{module}:${IMAGE_TAG}`.
 
@@ -43,10 +45,17 @@ Single `conduit-standalone` image bundles core + default modules:
 
 ```bash
 cd Conduit/docker
+./setup-env.sh
 docker compose -f docker-compose.standalone.yml up -d
 ```
 
-Admin UI container (`conduit-ui`) typically runs on port **8080**, pointed at core via `CONDUIT_URL`.
+## First login
+
+The admin panel is at `http://localhost:8080`. The user is `admin`, and its first password is in the log of core. You must change it at the first login.
+
+```bash
+docker logs conduit | grep Password:
+```
 
 ## Verify
 

@@ -11,6 +11,8 @@ helm repo add conduit-platform https://conduitplatform.github.io/helm-charts/
 helm install -f values.yaml conduit conduit-platform/conduit
 ```
 
+The chart needs no image tag: it uses the version of Conduit that it was made for. It creates the master key and the gRPC key in a Secret.
+
 Starter values live in the Conduit repo under `deploy/k8s/values/`.
 
 Configure ingress for:
@@ -19,6 +21,27 @@ Configure ingress for:
 - **Router** (Client API, `:3000`)
 
 For local clusters see the Conduit repo `deploy/k8s/minikube.md`. Chart defaults target dev/demo — use external DB, Redis, and observability stacks for production.
+
+## Upgrading from 0.16
+
+Chart 0.4.0 is the first one for Conduit 0.17. Read the [migration guide](/docs/resources/migration-v0.16-to-v0.17) first, and back up the database: `helm rollback` does not undo the changes in it.
+
+1. In your values, remove `global.image.tag`, `admin.image.tag`, the `image.tag` of single modules, and the entries for `email`, `sms`, `notification` and `forms`. Set `install.communications.enabled`.
+2. Stop 0.16, but keep its database and Redis. Both versions must not run at the same time. For a release named `conduit`, leave out the prefix `<release>-`:
+
+   ```bash
+   SELECTOR='app.kubernetes.io/instance=<release>,app notin (<release>-conduit-mongodb,<release>-conduit-redis)'
+   kubectl scale deploy --replicas=0 -l "$SELECTOR"
+   kubectl wait pod --for=delete --timeout=120s -l "$SELECTOR"
+   ```
+
+3. Upgrade with your values file, not with `--reuse-values`:
+
+   ```bash
+   helm upgrade <release> conduit-platform/conduit --version 0.4.0 --reset-values -f values.yaml
+   ```
+
+`helm upgrade` refuses to start while 0.16 is running. Argo CD and other tools that only render the chart do not check this. To stay on 0.16, keep your version of the chart.
 
 ## Health probes (core pod)
 

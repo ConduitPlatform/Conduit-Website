@@ -19,7 +19,7 @@
 ## Deployment
 
 - [Deployment Overview](https://getconduit.dev/docs/deployment): Decision matrix for deployment modes; links to Compose, Helm, local source, and container images.
-- [Docker Compose](https://getconduit.dev/docs/deployment/docker-compose): From Conduit/docker: docker compose --profile mongodb up; standalone omits embeddings; embeddings is an opt-in --profile embeddings with a published tag.
+- [Docker Compose](https://getconduit.dev/docs/deployment/docker-compose): From Conduit/docker: ./setup-env.sh, then docker compose up -d; COMPOSE_PROFILES in .env selects mongodb or postgres; standalone omits embeddings; embeddings is an opt-in --profile embeddings with a published tag.
 - [Kubernetes and Helm](https://getconduit.dev/docs/deployment/kubernetes-helm): helm install conduit conduit-platform/conduit; core readiness HTTP :3030/ready; liveness gRPC :5000; READY_REQUIRED_MODULES set by chart; embeddings via install.embeddings.enabled (default false).
 - [Local from Source](https://getconduit.dev/docs/deployment/local-source): Node 24+, pnpm install, turbo build, start core then modules with CONDUIT_SERVER set.
 - [Container Images](https://getconduit.dev/docs/deployment/container-images): GHCR :dev on main; version tags on release; :latest stable only; amd64+arm64 via images.build.yml.
@@ -29,7 +29,7 @@
 - [Overview](https://getconduit.dev/docs/modules): Index of first-party modules: eight stable v0.17 modules plus opt-in embeddings. Embeddings is not in standalone.
 - [Authentication](https://getconduit.dev/docs/modules/authentication): Client API: /authentication/local, renew, logout, teams, twoFa; server-side token vault; sudo after fresh login; Admin API cdt_ tokens for automation — not service accounts.
 - [Authorization](https://getconduit.dev/docs/modules/authorization): Zanzibar-style ReBAC; define resources/relations via Admin API or MCP; Client API /authorization/check; pass scope on database creates.
-- [Database](https://getconduit.dev/docs/modules/database): Client: /database/{Schema}, /database/function/{name}; provision schemas and custom endpoints via MCP; never filter collections client-side; introspection is Admin API only (not MCP).
+- [Database](https://getconduit.dev/docs/modules/database): Client: /database/{Schema}, /database/function/{name}; provision schemas and custom endpoints via MCP; simple list filters are opt-in per field (filterableFields); never filter collections client-side; introspection is Admin API only (not MCP).
 - [Embeddings](https://getconduit.dev/docs/modules/embeddings): Opt-in, disabled by default, not in standalone. Client: authenticated POST /embeddings/search (schemaName + text, optional targetField/filter/limit; no raw vector, no userId/scope/adminOperator, limit 50). Admin/MCP: 12 route tools plus get_config_embeddings and patch_config_embeddings. Database owns Vector fields, indexes, and raw-vector search.
 - [Storage](https://getconduit.dev/docs/modules/storage): Presigned upload server-side; store storageFileId on documents; serve binaries via server preview proxy — never expose presigned URLs to browsers.
 - [Communications](https://getconduit.dev/docs/modules/communications): v0.17 unified communications; Admin /email /push /sms; EmailTemplate + CommunicationTemplate; orchestrator multi-channel/fallback; grpcSdk legacy aliases; MCP ?modules=communications.
@@ -54,7 +54,7 @@
 
 ## Resources
 
-- [Migration v0.16 → v0.17](https://getconduit.dev/docs/resources/migration-v0.16-to-v0.17): Communications replaces email/sms/push; forms removed; service accounts removed — use cdt_ API tokens; deep /ready; unified templates; cron functions; Node 24 pnpm toolchain; MCP admin server.
+- [Migration v0.16 → v0.17](https://getconduit.dev/docs/resources/migration-v0.16-to-v0.17): Stop 0.16, never run both versions side by side; back up first; new Compose databases need dump and restore; CORE_MASTER_KEY and GRPC_KEY required; communications replaces email/sms/push; forms and service accounts removed; rebuild the authorization index once with soft:true; apps: 401 on failed refresh, sockets disconnect at token expiry, storage 404 for missing containers, biometric challenge, typed error codes.
 - [Legacy Documentation](https://getconduit.dev/docs/resources/legacy-docs): v0.17 docs are on getconduit.dev/docs; v0.15/v0.16 archived at archive.getconduit.dev with redirects from /docs/v0.16/*.
 - [Changelog](https://getconduit.dev/docs/resources/changelog): v0.17 alpha: communications module, unified templates, forms removed, API tokens replace service accounts, deep /ready, cron functions, Node 24/pnpm, Admin MCP, GitOps export/import.
 - [FAQ](https://getconduit.dev/docs/resources/faq): Self-hosted BaaS; Client API for apps; MCP for provisioning; communications unified in v0.17.

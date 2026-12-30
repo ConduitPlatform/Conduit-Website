@@ -6,11 +6,68 @@ agent_summary: "v0.17 alpha: communications module, unified templates, forms rem
 
 Notable changes from the [Conduit CHANGELOG](https://github.com/ConduitPlatform/Conduit/blob/main/CHANGELOG.md). For upgrade steps, see [Migration v0.16 → v0.17](/docs/resources/migration-v0.16-to-v0.17).
 
-## v0.17 breaking changes (next alpha)
+All breaking changes between 0.16.35 and 0.17 are in the [migration guide](/docs/resources/migration-v0.16-to-v0.17).
 
-These ship on the v0.17 track and require action when upgrading from v0.16:
+## v0.17.0-alpha.15
 
-- **authentication:** Legacy **service account** login removed — superseded by core **`cdt_` API tokens** (`POST /api-tokens`); `Service` collection migrated away on startup. See [Migration](/docs/resources/migration-v0.16-to-v0.17).
+Contains security fixes: update as soon as you can.
+
+- **authentication:** OAuth and OpenID Connect server, and login with another Conduit
+- **authentication:** an empty invitation token no longer counts as an invitation, and new MetaMask wallets cannot register while one is required
+- **authentication:** Sign in with Apple works again
+- **communications:** an email that was sent but could not be stored counts as sent, so its code stays valid
+- **authorization:** inherited access is complete in any order of creation, and goes when a relation or definition goes. Rebuild the index once after the upgrade
+- **database:** filters for list routes, a limit for the size of one answer, and many fixes for PostgreSQL, MySQL and MariaDB
+- **database:** deleting a missing document on the Client API answers 404
+- **router:** a route whose added middleware is missing answers 500
+- **storage:** the setting `uploadRateLimit` changes the limit of 60 uploads per hour and client address
+- **database:** relations with `select: false` are hidden from clients on every database, also with `populate`
+- **database:** clients can neither read nor write hidden lists, and the answers to their writes leave out all hidden fields
+- **database:** hidden groups, and hidden fields inside groups, lists and populated documents, are not returned to clients. A `PUT` by a client keeps their values
+- **database:** `PATCH /database/schemas/:id` with `fields` replaces the fields again. It is deprecated: use `PUT`
+- **router:** GraphQL mutations pass the fields of `params` to their handlers, so login, uploads, chat rooms and functions work
+- **router:** an unknown type no longer stops GraphQL. What needs it is left out, and the log of the router names it
+- **functions:** functions answer while metrics are collected, and types that do not exist are refused when you save one
+- **docker:** files of local storage were in the container before. [Copy them out](https://github.com/ConduitPlatform/Conduit/blob/v0.17.0-alpha.15/deploy/docker/README.md#upgrading-from-an-earlier-alpha-of-017) before you upgrade a Compose deployment
+- **docker:** `setup-env.sh` generates the secrets; local storage is on port 3100 and Loki on 3101
+
+## v0.17.0-alpha.12 to alpha.14 (2026-12-03 to 2026-12-21)
+
+- **database:** transactions for modules
+- **authentication:** user management for admins, and fields of a user that clients cannot set
+- **core, router, storage:** stricter checks of admin requests, module access and file paths
+
+## v0.17.0-alpha.11 (2026-11-17)
+
+- **Breaking:** typed errors with a `conduitCode` on every route, and other HTTP statuses for some errors
+
+## v0.17.0-alpha.10 (2026-11-10)
+
+- **Breaking:** sockets are disconnected when their access token expires, and have a rate limit
+
+## v0.17.0-alpha.9 (2026-11-04)
+
+- **authentication:** realms with their own users, and account linking
+
+## v0.17.0-alpha.8 (2026-10-22)
+
+- **Breaking:** a refresh token that cannot be used answers 401
+- **database:** live updates of documents, and indexes that work on every database
+- **router:** relay events to sockets, with permissions
+
+## v0.17.0-alpha.7 (2026-09-18)
+
+- **Breaking:** the Client API of storage answers 404 for a missing container, and a file without a folder goes into `cnd_<userId>/`
+- **Breaking:** biometric login needs a one-time challenge
+- **embeddings:** new module for vector search
+- **functions:** scheduled functions
+
+## v0.17.0-alpha.4 to alpha.6 (2026-06-25 to 2026-07-26)
+
+- **Breaking:** service accounts are gone. Use `cdt_` API tokens (`POST /api-tokens`)
+- **Breaking:** `PATCH /database/schemas/:id` changes options only. `PUT` replaces the fields
+- **communications:** multi-channel templates
+- **core:** `GET /ready` checks Redis and the modules
 
 ## v0.17.0-alpha.3 (2026-06-19)
 

@@ -1,102 +1,280 @@
 ---
 title: Migration v0.16 → v0.17
-description: What changed and how to upgrade your deployment and integrations.
-agent_summary: "Communications replaces email/sms/push; forms removed; service accounts removed — use cdt_ API tokens; deep /ready; unified templates; cron functions; Node 24 pnpm toolchain; MCP admin server."
+description: "Everything that breaks between 0.16.35 and 0.17: what to do before, during and after the upgrade, and what app developers must change."
+agent_summary: "Stop 0.16, never run both versions side by side; back up first; new Compose databases need dump and restore; CORE_MASTER_KEY and GRPC_KEY required; communications replaces email/sms/push; forms and service accounts removed; rebuild the authorization index once with soft:true; apps: 401 on failed refresh, sockets disconnect at token expiry, storage 404 for missing containers, biometric challenge, typed error codes."
 ---
 
-v0.17 is currently **alpha** — pin image and package versions in production until stable. Review [changelog](/docs/resources/changelog) and [GitHub releases](https://github.com/ConduitPlatform/Conduit/releases) for patch notes.
+This page lists the breaking changes between **0.16.35** and **0.17**, in the order in which you need them. It also contains security fixes: update as soon as you can.
 
-## Major changes
+| You are | Read |
+|---------|------|
+| An administrator who runs Conduit | [Before](#before-the-upgrade), [during](#during-the-upgrade) and [after](#after-the-upgrade) |
+| A developer of an app, script or custom module | [Changes for app developers](#changes-for-app-developers) and what follows it |
 
-### Communications module
+v0.17 is still an **alpha**. Pin the image and package versions, and try the upgrade on a copy of your data first.
 
-Separate **email**, **sms**, and **push-notifications** modules are **consolidated** into **communications**.
+## Before the upgrade
 
-- Replace legacy module containers with **communications** in Helm, compose, and standalone images
-- Update MCP URL: `?modules=communications` (aliases `email`, `push`, `sms` still work)
-- Update documentation links from `/docs/modules/email` (v0.16 archive) to [/docs/modules/communications](/docs/modules/communications)
-- Config migrates under the communications key (`email`, `pushNotifications`, `sms`, `orchestration` nested fields)
-- grpc-sdk client names (`grpcSdk.email`, `grpcSdk.sms`, `grpcSdk.pushNotifications`) route to communications automatically
+### 1. Check that nothing you use was removed
 
-**Unified templates** coordinate messaging across channels — Handlebars for email, `{{variable}}` interpolation for SMS and push. Use orchestration for multi-channel broadcasts and fallback chains (for example, email then SMS).
+| Removed | Use instead |
+|---------|-------------|
+| Modules **email**, **sms** and **push-notifications** | [communications](/docs/modules/communications). It takes over their settings, templates and device tokens |
+| Module **forms** | A database schema with a custom endpoint, or a [function](/docs/modules/functions). Its data stays in the database |
+| **Service accounts** (`POST /authentication/service`) | [Admin API tokens](/docs/reference/admin-api) (`cdt_…`), created with `POST /api-tokens` after the upgrade. The stored service accounts are deleted when 0.17 starts |
+| **Proxy routes** of the router and the Admin API | Your reverse proxy, or a function |
+| SMS provider **clickSend** | `twilio`, `awsSns` or `messageBird` |
+| The library `vm2` in functions | Functions run in a restricted `node:vm` context, with a timeout, and can require only `lodash` and `axios` |
 
-### Removed modules
+### 2. Check who can read public objects
 
-| v0.16 module | v0.17 |
-|--------------|-------|
-| **email**, **sms**, **push-notifications** | **communications** |
-| **forms** | Removed — use database schemas + custom endpoints or the functions module |
+If a resource type gives a permission to `'*'` (everyone), the types that inherit this permission from it are public too. 0.16 did not always apply this: it depended on the order in which the relations were created. In 0.17 it always applies, from the first start on.
 
-Remove **forms** from module enable lists and deployment manifests.
+For example, `Folder` has `read: ['*']` and `Document` has `read: ['folder->read']`. Everyone can then read every document in a folder. If that is not what you want, remove the `'*'` or the inheritance before you upgrade. If none of your types uses `'*'`, nothing changes.
 
-### Service accounts → Admin API tokens
+### 3. Prepare the secrets
 
-Authentication **service account** login (API keys stored in the `Service` collection) is **removed in v0.17** (breaking change).
+- `CORE_MASTER_KEY` has no default anymore, and the old default key is refused. Every script and tool that sends the master key needs the new one.
+- `GRPC_KEY` is required, and must be the same for core and all modules, custom ones included.
+- With Docker Compose, `DB_PASS` and `REDIS_PASSWORD` are required as well.
 
-- **Before:** `POST /authentication/service` with service-account credentials
-- **After:** Create **`cdt_` API tokens** on core via `POST /api-tokens` (authenticated with admin JWT or `masterkey`)
-- Use the token as `Authorization: Bearer cdt_…` for Admin API, MCP, and CI — same privilege model as the creating admin
-- The `Service` collection is dropped on authentication module startup migration
+`setup-env.sh` in the `docker` folder generates all of them.
 
-Never expose `cdt_` tokens in application runtime or browser-accessible config. See [Admin API](/docs/reference/admin-api).
+### 4. Update the tools
 
-### Core package merge
+- **Admin panel:** 0.17 needs an admin panel of 0.17. Its login works only over HTTPS or on `localhost`.
+- **Conduit CLI:** update it before you run `conduit deploy update`. Version 0.0.15 and older remove a deployment of 0.16 and then fail. The CLI does not upgrade 0.16 to 0.17. To stay on 0.16, use `conduit deploy update --target v0.16.36`.
+- **Helm:** you need chart 0.4.0 or newer.
+- **Image tags** have no `v` anymore: `0.17.0-alpha.15`, not `v0.17.0-alpha.15`.
+- **MongoDB:** authorization needs MongoDB 5 or newer. The Compose files of 0.17 bring 8.0.
 
-`admin`, `commons`, and `core` are merged into **`packages/core`**. Custom modules and operators that imported from separate packages should depend on `@conduitplatform/grpc-sdk` and `packages/core` paths only.
+### 5. Prepare your apps
 
-### Admin MCP server
+Apps that were built for 0.16 can log in and read data on 0.17. Some things need a change, and most of these changes also work with 0.16. Go through [Changes for app developers](#changes-for-app-developers) now, and release the app updates first where you can.
 
-- Streamable HTTP MCP at `{ADMIN_BASE_URL}/mcp`
-- Protocol `2025-06-18`
-- Enable `transports.mcp: true` in admin config
-- Auth: admin JWT or `cdt_` API tokens (recommended for agents and CI)
+### 6. Check shared addresses and proxies
 
-### Deep readiness (Kubernetes)
+0.17 limits [logins, registrations, uploads and messages](#request-limits) for each client address. Two cases need a look:
 
-Core exposes **deep** `GET /ready` on the Admin port (default **3030**):
+- **Many users or a script behind one address**, for example an office, or a server that logs in or uploads for its users. Compare what they do with the limits. You can change only the limit for uploads.
+- **A proxy or load balancer with a public address** in front of Conduit. All users count as one address until you name the proxy in `TRUSTED_PROXY_CIDRS`, an environment variable of the router and of core. Private addresses and Cloudflare are known.
 
-- Returns JSON with per-check status; HTTP **503** when not ready
-- Verifies bootstrap, gRPC health, Redis (when `READY_CHECK_REDIS` is set), and modules listed in `READY_REQUIRED_MODULES`
-- Pass `?legacy=true` or `Accept: text/plain` for the legacy plain-text response
+### 7. Back up
 
-The official Helm chart configures HTTP readiness and startup probes against `/ready`. The router's shallow `GET /ready` on `:3000` does **not** replace core's probe. See [Kubernetes and Helm](/docs/deployment/kubernetes-helm) and [Architecture](/docs/learn/architecture).
+Back up the database, and the files if storage uses the local file system. Also write down the settings of every module (`GET /config/<module>` on the Admin API): 0.16 did not always write the last change to the database, and Redis starts empty in a new Compose project. 0.17 changes the database: **the only way back to 0.16 is this backup.**
 
-### Functions module
+## During the upgrade
 
-- **`vm2` removed** — handlers run in a constrained `node:vm` context with a limited `require` surface (`lodash`, `axios`) and per-invocation **timeout**
-- **Cron function type** — schedule admin-defined handlers with cron expressions (alongside request, webhook, middleware, socket, and event types)
-- Treat function code as **admin-trusted** server configuration, not tenant-submitted scripts
+**Stop 0.16 completely before you start 0.17.** Do not run them side by side and do not use a rolling update. An old module can put back what a new one has changed.
 
-### Toolchain (platform developers)
+### Docker Compose
 
-- **Node.js 24+** and **pnpm** + Turbo replace Yarn/Lerna for Conduit development
-- Application consumers unaffected — Docker images and Client API contracts remain the same
+The database images moved from MongoDB 4.4 to 8.0 and from PostgreSQL 14 to 18. They cannot open the old volumes, so you move the data with a dump. Follow [Upgrading from 0.16](https://github.com/ConduitPlatform/Conduit/blob/main/deploy/docker/README.md#upgrading-from-016), which has every command. In short:
 
-### GitOps (preview)
+1. Stop the database module of 0.16, so that nothing changes meanwhile.
+2. Dump the database. If storage uses the local file system, copy its files out of the container.
+3. Stop 0.16 with `docker compose --profile "*" down`, **without `-v`**.
+4. Check out the 0.17 tag. In your `.env`, set `IMAGE_TAG`, `UI_IMAGE_TAG` and a new `COMPOSE_PROJECT_NAME`, then run `./setup-env.sh`.
+5. Start the new database and restore the dump. Put the files into the new `storage` container, and **give them to the user `node`**. 0.16 ran as root and 0.17 does not: without this step storage can read the old files, but every upload, change and deletion answers 500.
+6. Start the rest with `docker compose up -d`.
 
-Admin state export/import endpoints for config-as-code workflows — see [GitOps state export](/docs/guides/gitops-state-export).
+Also check these:
 
-### Other breaking changes
+- `COMPOSE_PROFILES` in `.env` selects the database. The profiles for chat, storage, email and so on are gone: these modules always run.
+- Local storage serves its files on port **3100**. Loki moved to **3101**.
+- Module gRPC ports are not published to the host anymore. Redis, the database, Prometheus and Loki listen on `127.0.0.1` only.
 
-- **Router proxy routes** removed — use explicit module routes or functions handlers
-- **Database:** MongoDB read preference, write concern, and read concern configurable via `PATCH /config/database`; optional view cleanup cron
+### Kubernetes
 
-## Upgrade steps
+1. In your values, remove `global.image.tag`, the image tags of single modules, and the entries for `email`, `sms`, `notification` and `forms`. Set `install.communications.enabled`.
+2. Scale 0.16 to 0, except its database and Redis, and wait until the pods are gone.
+3. Run `helm upgrade` with `--reset-values -f values.yaml`. Do not use `--reuse-values`.
 
-1. Pull v0.17 images or rebuild from `main` / the latest alpha tag
-2. Replace legacy communication module containers with **communications**; remove **forms**
-3. Migrate automation from authentication service accounts to **`cdt_` API tokens**
-4. Update MCP client config: `?modules=communications` (or required module list)
-5. For Kubernetes: confirm readiness probes target core `GET /ready` on port **3030**
-6. Re-run integration tests against Client API (`:3000`)
-7. Read [changelog](/docs/resources/changelog) for patch-level fixes
+The chart refuses to upgrade while 0.16 is running. Argo CD and other tools that only render the chart do not check this. The images run as user and group 1000, so a volume for local files must be writable for them. See [Kubernetes and Helm](/docs/deployment/kubernetes-helm#upgrading-from-016).
 
-## Breaking changes summary
+### The first start
 
-| Change | Action required |
-|--------|-----------------|
-| Communications merge | Swap module images; update MCP and config paths |
-| Forms removed | Remove from deployments; migrate to database/functions |
-| Service accounts removed | Issue `cdt_` tokens via Admin API |
-| Proxy routes removed | Remove proxy config; use module or function routes |
-| Alpha stability | Pin versions; test before production promotion |
+The first start changes the database, so it can take longer than usual. Two messages in the logs are normal:
+
+- `Column … is no longer in the schema: it was kept`. Conduit never drops columns by itself.
+- `Stored middleware "…" is not registered: route … answers 500 until it is`. It should appear only until all modules are up. If it stays, see the next section.
+
+If an `admin` user still has the password `admin`, it gets a random one. Read it with `docker logs conduit | grep Password:`. It must be changed at the first login: until then, most of the Admin API answers 403.
+
+## After the upgrade
+
+### 1. Rebuild the authorization index once
+
+Do this when the last 0.16 process has stopped:
+
+```bash
+curl -X POST http://localhost:3030/authorization/indexer/reconstruct \
+  -H "Authorization: Bearer ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"soft": true}'
+```
+
+Always send `soft: true`. Without it, all access is removed first and comes back only when the rebuild is done. The rebuild works in the background. It adds access that 0.16 never recorded, and removes access that your current relations and resource definitions do not give. If somebody needs such access, add a relation or change the definition.
+
+Then follow the cleanup steps in the release notes: relations of deleted teams and users stay until you remove them.
+
+### 2. Check the settings
+
+The settings of 0.16 are kept. Compare them with [what you wrote down](#7-back-up). These are new, or have another meaning:
+
+| Setting | What to do |
+|---------|------------|
+| `authentication` → `accessTokens.jwtSecret` | New installations generate a random value. Yours keeps its old one: if you never set one, set a long random value now. All users must log in again |
+| `authentication` → `userData.protectedFields` | Clients cannot set `role`, `roles`, `plan`, `permissions` and `isAdmin` of a user anymore. Change the list if your extension of `User` needs other fields protected, or fewer |
+| `authentication` → `microsoft.trustEmail` | `false`. For apps without a `tenantId`: the email from Microsoft is not used to find an existing account, unless you set this to `true`. Do that only if you trust every tenant that can log in |
+| `authentication` → `twoFa.issuer` | Name shown in authenticator apps, `Conduit` by default |
+| `router` → `sockets.*` | New limits for sockets: see [Sockets](#sockets) |
+| `chat` → `publicUserFields` | Users in chat answers have only these fields, by default `username`. Add what your app shows, for example an avatar |
+| `chat` → `explicit_room_joins.enabled` | New installations have `true`. Yours keeps its value |
+| `storage` → `maxFileSize` | 50 MB. Raise it if your users upload larger files |
+| `storage` → `uploadRateLimit` | 60 uploads per hour for each client address and upload route. Raise `maxRequests` if your users upload more, or share an address |
+| `storage` → `enforceFileOwnership` | `true`: without authorization, only the owner can change or delete a private file |
+| `storage` → `privateFileReadAccess`, `legacyUnownedFileAccess` | `authenticated`, as in 0.16: without authorization, every signed-in user who knows the id can read a private file. Set them to `owner` and `deny` if you do not want that |
+| `storage` → `local.httpBaseUrl` | For the local file system: the address at which clients reach port 3100. The default is `http://localhost:3100` |
+| `email`, `sms`, `pushNotifications` | Are now parts of the `communications` settings |
+
+The Admin API shows secrets in settings as `[REDACTED]`.
+
+### 3. Check middlewares that you added to routes
+
+If a middleware that you added to a route does not exist anymore, for example because its function was deleted or a module is off, the route answers **500**. The log names the route. Bring the middleware back, or remove it from the route.
+
+### 4. Check client credentials
+
+This concerns you if `security.clientValidation` is on. A web client for `*.example.com` accepts only the subdomains of `example.com`. Client ids of more than 128 characters are refused.
+
+### 5. Replace automation that used the old Admin API
+
+- Create `cdt_` tokens for scripts that used service accounts.
+- Change the calls listed in [Admin API paths](#admin-api-paths).
+- `/ready` on the admin port returns JSON, and **503** when a required module is missing. Send `?legacy=true` for the plain text of 0.16.
+
+### 6. Remove the old data
+
+When everything works, delete the old volumes and the dump. A database of 0.16 has no other use than going back.
+
+## Changes for app developers
+
+### Login and tokens
+
+- **A failed refresh answers 401.** `POST /authentication/renew` answers 401 with `REFRESH_TOKEN_INVALID` when the refresh token is unknown or expired. It was a 400. Send the user to the login on 401.
+- **The refresh token stays the same.** 0.16 replaced it on every refresh, with a new lifetime. In 0.17, `POST /authentication/renew` returns the same token, and the session ends when it expires (7 days by default). To keep users signed in, call `POST /authentication/renew/extend`. It works until the maximum lifetime (`refreshTokens.maxLifetime`, 30 days by default).
+- Sessions of 0.16 go on after the upgrade: refresh tokens stay valid.
+- **Biometric login needs a one-time challenge.** Call `POST /authentication/biometrics/challenge` with the `keyId`, sign the `challenge` from the answer, and send the signature to `POST /authentication/biometrics`. Signatures of anything else are refused. Old versions of your mobile app cannot log in with biometrics after the upgrade: their users need the new version, or another way to log in until then.
+- **Protected user fields.** Registering or updating a user with `role`, `roles`, `plan`, `permissions` or `isAdmin` in the user data is refused. Set them through the Admin API or a module.
+- A blocked user who enters a wrong password gets 401, like everyone else. It was a 403.
+- **Magic links** are valid for 3 minutes (`magic_link.expiry_period`).
+- Admin users need their current password to turn their own two-factor authentication on or off, and a code to turn it off.
+
+### Request limits
+
+These requests are counted for each client address and route. Above the limit, the answer is **429** with `RATE_LIMIT_EXCEEDED` until the time is over. 0.16 had no such limits. Show the user a message, and do not repeat the request at once.
+
+| Request | Limit |
+|---------|-------|
+| Login with a password, username, biometrics or MetaMask, registration | 30 in 15 minutes |
+| Two-factor login and setup | 20 in 15 minutes |
+| Asking for an email or SMS: password reset, verification, magic link, phone code | 8 in 15 minutes |
+| Entering a code: from an email, from an SMS | 15 and 25 in 15 minutes |
+| Setting a new password after a reset | 25 in 15 minutes |
+| Start of a login with a provider such as Google | 35 in 15 minutes |
+| Return from the provider | 50 in one hour |
+| Uploads: `POST` and `PATCH` of `/storage/file` and `/storage/upload` | 60 in one hour, setting `uploadRateLimit` of storage |
+| Login on the Admin API | 10 in one minute |
+
+The general limit of the router (50 requests per second) is as in 0.16.
+
+### Sockets
+
+- **A socket is disconnected when its access token expires.** It gets a `conduit_error` event with `TOKEN_EXPIRED`, then the reason `io server disconnect`. Socket.IO does not reconnect by itself after that. Get a new access token and call `socket.connect()`:
+
+  ```js
+  socket.on('disconnect', async reason => {
+    if (reason !== 'io server disconnect') return;
+    socket.auth = { token: await refreshAccessToken() };
+    socket.connect();
+  });
+  ```
+
+  If your app passes the token in `extraHeaders`, change it there: `socket.io.opts.extraHeaders = { authorization: … }`. The header wins over `socket.auth`. To change this for all clients, set `sockets.disconnectOnTokenExpiry` of the router to `false`.
+- **Rate limit:** a socket can send 100 events at once and 30 per second after that. Events above that are dropped.
+- **Size limit:** a message can have 1 MB (`sockets.maxHttpBufferSize`).
+
+### Storage
+
+- **A container that does not exist answers 404.** 0.16 created it. Create containers once with `POST /storage/containers` on the Admin API.
+- **Without a `folder`,** a file goes into `cnd_<userId>/`. It went into the root of the container.
+- **Uploads to cloud storage need `size`** in `POST /storage/upload`, and files above `maxFileSize` are refused.
+- Changing or deleting the private file of another user is refused.
+- With the local file system, `/storage/getFileUrl/:id` and `/storage/upload` return signed URLs on port 3100. Clients must be able to reach this address.
+
+### Database routes
+
+- **Deleting a missing document answers 404** (`DOCUMENT_NOT_FOUND`). It was a 200. This includes a document that is already deleted, and one that the user must not delete. If your client repeats a delete, accept the 404.
+- A text that is too long for its column answers 400 (`DOCUMENT_VALIDATION_FAILED`) instead of 500, on SQL databases.
+- A request that would read more than 100 MiB answers 400 (`RESPONSE_TOO_LARGE`). Read in pages.
+- An empty list in a filter matches nothing, on every database.
+- List routes can now take [filters](/docs/modules/database), if you turn them on for a schema.
+
+### Push notifications
+
+The routes are now at `/token` and `/notifications`. The old paths `/pushNotifications/token` and `/pushNotifications/notifications` still work, so your app does not need an update.
+
+### Error codes
+
+Every error now has a `conduitCode`, for example `REFRESH_TOKEN_INVALID`. Use the code and not the `message`: many messages changed.
+
+```json
+{ "name": "NOT_FOUND", "status": 404, "message": "…", "conduitCode": "DOCUMENT_NOT_FOUND" }
+```
+
+When a module refused a request for one of these reasons, 0.16 answered 500:
+
+| Status | Meaning |
+|--------|---------|
+| 409 | Something with this value exists already |
+| 412 | The state does not allow this now |
+| 429 | Too many requests |
+| 501 | The operation is not supported |
+| 503 | A module is not available. Try again later |
+| 504 | The request took too long |
+
+An unexpected failure answers 500 with `INTERNAL_ERROR` and without details, which are in the logs. Socket errors (`conduit_error`) and MCP errors have the same form. GraphQL answers with HTTP 200 and has the code in `errors[].extensions`.
+
+## Admin API paths
+
+| 0.16 | 0.17 |
+|------|------|
+| `/config/email`, `/config/sms`, `/config/pushNotifications` | `/config/communications`, with the keys `email`, `sms` and `pushNotifications` |
+| `GET /email/externalTemplates` | `GET /email/templates/external` |
+| `PUT /email/syncExternalTemplates` | `POST /email/templates/external/sync` |
+| `POST /email/templates/upload` | Removed. Create the template at the provider, then sync |
+| `DELETE /email/templates?ids=…` | `DELETE /email/templates/:id`, one at a time |
+| `GET /email/record`, `GET /email/status` | `GET /email/emails`, `GET /email/emails/:id` |
+| `POST /email/resend` with `emailRecordId` | The same path with `id` |
+| `POST /pushNotifications/send` | `POST /push/send` |
+| `POST /pushNotifications/sendMany`, `…/sendToManyDevices` | One `POST /push/send` for each user, or `grpcSdk.pushNotifications` |
+| `GET /pushNotifications/token`, `…/token/:id`, `…/token/user/:userId` | `GET /push/tokens`, `GET /push/tokens/:id` |
+| `PATCH /database/schemas/:id` with `fields` | `PUT /database/schemas/:id`, with **all** fields of the schema. `PATCH` with `fields` is deprecated and does the same: it replaces all fields. Use `PATCH` only for `conduitOptions` |
+| `/authentication/services` | `/api-tokens` |
+| `/router/proxy`, `/admin/proxy` | Removed |
+
+On SQL databases, a schema with a relation to a schema that does not exist is refused with 400 (`SCHEMA_FIELDS_INVALID`). Create the related schema first.
+
+## Custom modules
+
+- Update `@conduitplatform/grpc-sdk` and `@conduitplatform/module-tools` to the version of your Conduit, and set `GRPC_KEY`. They need Node.js 20 or newer.
+- `grpcSdk.email`, `grpcSdk.sms` and `grpcSdk.pushNotifications` still work and reach the communications module.
+- `findOne`, `findMany` and similar calls take their options as an object: `findOne(schema, query, { select, populate, userId, scope })`. The forms with single arguments are gone.
+- Creating a relation needs Redis. If Redis does not answer, the call fails and nothing is stored.
+- Do not use `:` or `#` in ids of resources.
+- Conduit itself is built with pnpm and Turbo. The packages `admin` and `commons` are part of `packages/core`.
+
+## What is new
+
+This page only lists what can break. For new features, such as the Admin MCP server, multi-channel templates, scheduled functions, the OAuth server and [GitOps state export](/docs/guides/gitops-state-export), see the [changelog](/docs/resources/changelog).

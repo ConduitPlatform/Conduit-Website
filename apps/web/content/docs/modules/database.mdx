@@ -1,14 +1,14 @@
 ---
 title: Database
 description: Schemas, CRUD, custom endpoints, indexes, query trees, and GitOps export.
-agent_summary: "Client: /database/{Schema}, /database/function/{name}; provision schemas and custom endpoints via MCP; never filter collections client-side; introspection is Admin API only (not MCP)."
+agent_summary: "Client: /database/{Schema}, /database/function/{name}; provision schemas and custom endpoints via MCP; simple list filters are opt-in per field (filterableFields); never filter collections client-side; introspection is Admin API only (not MCP)."
 ---
 
 import DatabaseDeepDive from "@/mdx/deep-dives/database-deep-dive.mdx";
 
-Your app needs structured data, but connecting to MongoDB or PostgreSQL directly bypasses Conduit auth, authorization, and routing. The **database** module is the data layer: you define **schemas**, enable **CMS CRUD** routes for simple access, and provision **custom endpoints** for every filtered query.
+Your app needs structured data, but connecting to MongoDB or PostgreSQL directly bypasses Conduit auth, authorization, and routing. The **database** module is the data layer: you define **schemas**, enable **CMS CRUD** routes for simple access, opt in to **list filters** on single fields, and provision **custom endpoints** for every other query.
 
-The most common mistake is calling `GET /database/{Schema}` and filtering in application code. That route runs `findMany({}, …)` — **there is no filter parameter**. Any WHERE clause, ownership scope, date range, or text search belongs in a provisioned custom endpoint at `/database/function/{name}`.
+The most common mistake is calling `GET /database/{Schema}` and filtering in application code. By default that route has **no filters** and ignores unknown parameters. For simple conditions, [turn on list filters](#list-filters). OR, text search, nested fields, and conditions that the server must enforce belong in a provisioned custom endpoint at `/database/function/{name}`.
 
 ## Use cases
 
@@ -107,8 +107,52 @@ patch_config_database
 | `readPreference` | MongoDB replica read preference (`primary`, `secondaryPreferred`, …) |
 | `writeConcern` | MongoDB write concern (`1`, `majority`) |
 | `readConcern` | MongoDB read concern (`local`, `majority`, …) |
+| `reads.maxResponseBytes` | Largest result of one read, in bytes of JSON. Default and maximum 100 MiB, `0` turns the check off |
+
+A read over `reads.maxResponseBytes` fails with `RESPONSE_TOO_LARGE` (HTTP 400); request pages with `limit` and `skip` instead. MongoDB stops reading at the limit. On SQL databases, and for a `limit` of at most 1000, the result is checked after it was loaded. The limit is per request, and a low value can break modules that read large collections, so check `database_oversized_responses_total` before you lower it.
 
 Sequelize/PostgreSQL caveats: index creation via Admin API is limited, case-sensitive `$like` behavior differs by dialect, and partial-row updates only change provided columns.
+
+## List filters
+
+`GET /database/{Schema}` takes filters for the fields you list in `filterableFields`:
+
+```json
+PATCH /database/schemas/:id
+{ "conduitOptions": { "cms": { "crudOperations": { "read": {
+  "filterableFields": ["status", "views", "authorId", "createdAt"] } } } } }
+```
+
+```text
+GET /database/Post?status=published&views_gte=100&authorId_in=ID1,ID2&sort=-createdAt
+```
+
+**A filter is not access control.** Clients can leave it out. Use [authorization](/docs/modules/authorization) or a custom endpoint for data a user must not see.
+
+| Parameter | Matches | Field types |
+|-----------|---------|-------------|
+| `field` | equal | String, Number, Boolean, Date, ObjectId, single Relation (by ID) |
+| `field_in` | one of up to 100 values | the same, without Boolean |
+| `field_gt`, `field_gte`, `field_lt`, `field_lte` | range | Number, Date |
+
+All filters are combined with AND, at most 8 per request. `count` counts the matches.
+
+| `filterableFields` | Effect |
+|--------------------|--------|
+| up to 20 names | Clients can filter by these fields |
+| `[]` | On, but nothing is allowed: a filter is a 400 |
+| `null` | Off: a filter is ignored and **all** rows are returned |
+| not sent | Unchanged |
+
+- **Unknown parameters become errors** once there is a list, stray ones like `?_t=123` included.
+- **Dates** are `2026-01-31` (midnight UTC) or `2026-01-31T09:30:00Z`. Send the `+` of an offset as `%2B`.
+- **Commas** separate values in REST. For a text with a comma, use GraphQL or repeat `field_in`.
+- **GraphQL** takes every value as a string: `getDatabasePost(views_gte: "100")`.
+- Documents without a value never match, and `null` cannot be asked for.
+- MySQL and MariaDB compare text by the collation of the column, which ignores case by default. Date columns created before 0.17 can lack milliseconds there.
+- Hidden (`select: false`), nested, list, JSON, and vector fields cannot be listed.
+- Upgrade all database replicas before you set a list, and index the fields of large tables. Until the router has the new route, it ignores the filters and answers with all rows: about 7 seconds over REST and 10 over GraphQL after you set the list. A browser or proxy can keep an answer for 10 seconds more.
+- An import does not change the options of existing schemas. Its answer has a warning when the lists differ. Extensions of CMS schemas are not exported: their fields leave the list of a new schema, and the answer names them.
 
 ## Client API
 

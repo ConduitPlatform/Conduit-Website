@@ -15,8 +15,8 @@ A **ChatRoom** has a `name`, `creator`, `participants[]`, and a `participantsLog
 
 | Mode | Create room | Add users |
 |------|-------------|-----------|
-| **Default** (`explicit_room_joins.enabled: false`) | Creator + all `users[]` become participants immediately; sockets receive `join-room` / `room-joined` | Users are added directly; same socket events |
-| **Explicit joins** (`explicit_room_joins.enabled: true`) | Only the creator is a participant; invitation tokens are created for each user in `users[]` | Sends invitations instead of adding members |
+| **Direct joins** (`explicit_room_joins.enabled: false`) | Creator + all `users[]` become participants immediately; sockets receive `join-room` / `room-joined` | Users are added directly; same socket events |
+| **Explicit joins** (`explicit_room_joins.enabled: true`, the default of new installations) | Only the creator is a participant; invitation tokens are created for each user in `users[]` | Sends invitations instead of adding members |
 
 `PUT /chat/leave/:roomId` removes the current user. When `deleteEmptyRooms` is true and one participant remains (or none), the room and its messages are removed — or soft-deleted when `auditMode` is true.
 

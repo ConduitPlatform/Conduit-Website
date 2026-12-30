@@ -57,7 +57,7 @@ Object stores have no real directories. Conduit models folders in the database (
 
 Folder paths are normalized to end with `/` (e.g. `users/abc/avatars/`). On upload, `findOrCreateFolders` walks the path hierarchy and creates missing folders and markers. Nested paths like `a/b/c/` create markers for `a/`, `a/b/`, and `a/b/c/`.
 
-Specify `folder` on upload; omit or pass `/` for the container root. Containers are created automatically when `allowContainerCreation` is true (default).
+Specify `folder` on upload, or pass `/` for the container root. Without it, the file goes into the personal folder of the user, `cnd_<userId>/`. Containers must exist: an operator creates them on the Admin API, and an unknown container answers 404.
 
 ### Cloud providers
 

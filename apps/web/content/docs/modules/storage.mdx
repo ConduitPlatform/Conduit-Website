@@ -94,7 +94,14 @@ Key config fields:
 |-------|---------|-------------|
 | `provider` | `local` | Active storage backend |
 | `defaultContainer` | `conduit` | Container used when none is specified on upload |
-| `allowContainerCreation` | `true` | Allow Client API to create containers on first use |
+| `allowContainerCreation` | `true` | Allow the Admin API to create a missing container on upload. The Client API never creates containers: it answers 404 |
+| `maxFileSize` | `52428800` (50 MB) | Largest upload, in bytes. Cloud providers need the `size` in the upload request |
+| `uploadRateLimit.maxRequests` | `60` | Uploads for each client address and upload route in `uploadRateLimit.resetInterval` seconds (`3600`). More answer 429 |
+| `local.storagePath` | `/var/tmp` | Folder of the `local` provider |
+| `local.httpBaseUrl` | `http://localhost:3100` | Address at which clients reach the file server of the `local` provider (port `local.httpPort`) |
+| `enforceFileOwnership` | `true` | Without authorization, only the owner can change or delete a private file |
+| `privateFileReadAccess` | `authenticated` | Without authorization, who can read a private file: every signed-in user, or only the `owner` |
+| `legacyUnownedFileAccess` | `authenticated` | The same for private files without an owner, for example of 0.16: `authenticated` or `deny` |
 | `suffixOnNameConflict` | `false` | Append ` (n)` to filename when a duplicate exists |
 | `authorization.enabled` | `false` | Enable ReBAC checks and `scope` parameter |
 
@@ -112,6 +119,8 @@ Requires the [database](/docs/modules/database) module (file metadata is stored 
 | GET | `/storage/file/:id` | Optional (metadata document) |
 | GET | `/storage/file/data/:id` | Required (base64 — small server-side transforms only) |
 | DELETE | `/storage/file/:id` | Required |
+
+Without a `folder`, a file goes into the personal folder `cnd_<userId>/`. Create containers before you use them, with `POST /storage/containers` on the Admin API.
 
 When authorization is enabled, add `scope` as a query parameter on mutating routes and reads of private files.
 

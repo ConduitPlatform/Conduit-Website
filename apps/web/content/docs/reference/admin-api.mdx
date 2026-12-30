@@ -96,4 +96,4 @@ MCP is for **development and deploy-time provisioning** only. Do not substitute 
 1. **Never** call Admin API from user-facing request paths.
 2. **Never** expose `masterkey`, admin JWTs, or `cdt_` tokens to browsers.
 3. Provision schemas, endpoints, and config at **dev/deploy time** — not on app startup or per user action.
-4. For filtered or authorization-sensitive queries in apps, provision [custom endpoints](/docs/modules/database) and call them on the Client API.
+4. For simple filters, set [`filterableFields`](/docs/modules/database#list-filters) on the schema. For other filtered or authorization-sensitive queries in apps, provision [custom endpoints](/docs/modules/database) and call them on the Client API.

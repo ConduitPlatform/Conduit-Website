@@ -96,12 +96,17 @@ Patch via MCP `patch_config_chat` (`?modules=chat`):
 | `allowMessageDelete` | `true` | Register `DELETE /chat/messages/:messageId` |
 | `deleteEmptyRooms` | `false` | Delete room when one or zero participants remain after leave |
 | `auditMode` | `false` | Soft-delete rooms/messages instead of hard delete |
-| `explicit_room_joins.enabled` | `false` | Require invitation acceptance before membership |
+| `publicUserFields` | `username` | Fields of a user in chat answers |
+| `explicit_room_joins.enabled` | `true` | Require invitation acceptance before membership |
 | `explicit_room_joins.send_email` | `false` | Email invitation links (needs communications email) |
 | `explicit_room_joins.send_notification` | `false` | Push on invite (needs communications push) |
 | `explicit_room_joins.redirect.login_uri` | `""` | Login page for unauthenticated hook visitors (`redirectUri` query param) |
 | `explicit_room_joins.redirect.accept_uri` | `""` | Post-accept redirect (`{roomId}` placeholder) |
 | `explicit_room_joins.redirect.decline_uri` | `""` | Post-decline redirect |
+
+<AgentHint>
+  The server disconnects a socket when its access token expires, with a `conduit_error` event (`TOKEN_EXPIRED`) and the reason `io server disconnect`. Socket.IO does not reconnect by itself after that: refresh the token and call `socket.connect()`.
+</AgentHint>
 
 For invitation email links, also set **`router.hostUrl`** to your public API origin.
 
